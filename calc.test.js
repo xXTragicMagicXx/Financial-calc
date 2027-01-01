@@ -32,3 +32,28 @@ test('zero rate earns nothing, and steps past the end are cut off', () => {
   assert.equal(got.balance, 1100);
   assert.equal(got.interest, 0);
 });
+
+const deal = { price: 35000, discount: 0, down: 5000, apr: 6, term: 60, rate: 8, perYear: 12, months: 60 };
+
+test('loan payment matches the known figure for 30,000 at 6% over 60 months', () => {
+  near(Calc.payment(30000, 6, 60), 579.98);
+  near(Calc.payment(30000, 0, 60), 500);
+});
+
+test('loan and cash tie when the return equals the loan rate, at any date', () => {
+  for (const months of [24, 60, 120]) near(Calc.loanOrCash({ ...deal, rate: 6, months }).points.at(-1).gap, 0);
+  near(Calc.breakEven(deal), 6);
+});
+
+test('the gap is the same if the payments come out of the investment instead', () => {
+  const i = 0.08 / 12, pay = Calc.payment(30000, 6, 60);
+  let pot = 30000;
+  for (let m = 0; m < 60; m++) pot = pot * (1 + i) - pay;
+  near(Calc.loanOrCash(deal).points.at(-1).gap, pot);
+});
+
+test('a cash discount raises the return needed, and 0% APR beats cash without one', () => {
+  assert.ok(Calc.breakEven({ ...deal, discount: 1500 }) > 6);
+  assert.equal(Calc.breakEven({ ...deal, apr: 0 }), 0);
+  assert.equal(Calc.breakEven({ ...deal, discount: 35000 }), null);
+});

@@ -1,4 +1,6 @@
-// Growth of an investment whose monthly deposit changes over time. No DOM code here.
+// The math behind the calculators. No page code here.
+//
+// Calc.project(plan) grows an investment whose monthly deposit changes over time.
 //
 // plan = {
 //   initial,            starting amount
@@ -38,6 +40,47 @@ const Calc = {
       points.push({ month: i + 1, balance, paidIn, interest: balance - paidIn });
     });
     return points;
+  },
+
+  // Level monthly payment that clears a loan. apr is in percent.
+  payment(principal, apr, months) {
+    const i = apr / 1200;
+    return i ? principal * i / (1 - (1 + i) ** -months) : principal / months;
+  },
+
+  // Borrow and invest the cash, or pay cash and invest what the payments would
+  // have been. Both sides start with the full price in cash and have the same
+  // money leaving their paycheck every month, so the gap is a fair comparison.
+  //
+  // deal = { price, discount (for paying cash), down, apr, term (months),
+  //          rate, perYear (investment), months (when to compare) }
+  loanOrCash(deal) {
+    const borrowed = deal.price - deal.down;
+    const payment = Calc.payment(borrowed, deal.apr, deal.term);
+    const grow = (initial, steps) => Calc.project({ initial, steps, rate: deal.rate, perYear: deal.perYear, months: deal.months, timing: 'end' });
+    const invested = grow(borrowed, []);
+    const cash = grow(deal.discount, [{ amount: payment, months: deal.term }]);
+    let owed = borrowed;
+    const points = invested.map((p, m) => {
+      if (m) owed = m >= deal.term ? 0 : owed * (1 + deal.apr / 1200) - payment;
+      const loanNet = p.balance - owed, cashNet = cash[m].balance;
+      return { month: m, owed, invested: p.balance, loanNet, cashNet, gap: loanNet - cashNet };
+    });
+    return { borrowed, payment, loanInterest: payment * deal.term - borrowed, points };
+  },
+
+  // The investment return (percent) at which both choices tie, or null if the
+  // loan never catches up at any return up to 100%.
+  breakEven(deal) {
+    const gap = rate => Calc.loanOrCash({ ...deal, rate }).points.at(-1).gap;
+    let lo = 0, hi = 100;
+    if (gap(lo) >= 0) return 0;
+    if (gap(hi) < 0) return null;
+    for (let i = 0; i < 50; i++) {
+      const mid = (lo + hi) / 2;
+      if (gap(mid) < 0) lo = mid; else hi = mid;
+    }
+    return hi;
   },
 };
 if (typeof module !== 'undefined') module.exports = Calc;

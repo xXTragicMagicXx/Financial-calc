@@ -4,18 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Investment growth calculator</title>
-<meta name="claude:search" content="Compound interest calculator where the monthly deposit can change over time. Enter a starting amount, rate, compounding frequency and a list of deposit steps, and see the balance as a chart and a year-by-year table. Compare up to three plans side by side. Also called an investment, savings or future value calculator.">
+<meta name="claude:search" content="Compound interest calculator where the monthly deposit can change over time. Enter a starting amount, rate, compounding frequency and a list of deposit steps, and see the balance as a chart and a year-by-year table. Compare up to three plans side by side. A second view compares taking a loan, such as a car loan, and investing the money against paying cash. Also called an investment, savings or future value calculator.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#143442);--ink:light-dark(#13242e,#eef3ee);--soft:light-dark(#465a65,#a9bcc5);--line:light-dark(#cdd3cb,#2d444f);--field:light-dark(#fff,#0d1c24);--edge:light-dark(#5f7e8b,#6d8d9b);--paid:light-dark(#2487ab,#2f95ba);--gain:light-dark(#d6127e,#e2458f);--p0:light-dark(#b3541e,#d9722f);--p1:light-dark(#5b4fc4,#8378ea);--p2:light-dark(#1f8a5b,#2c9f6c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+nav{display:flex;gap:4px;background:var(--ink);padding:0 clamp(8px,1.5vw,24px)}
+nav a{color:var(--bg);text-decoration:none;font-weight:600;padding:14px 12px 10px;border-bottom:4px solid transparent}
+nav a[aria-current]{border-color:var(--gain)}
+.lead{margin:0 0 24px;max-width:60ch}
+.swatches{display:flex;flex-wrap:wrap;gap:4px 24px;margin:0 0 12px}.swatches i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:8px}
+.verdict{font-size:clamp(26px,3.4vw,38px);line-height:1.1}
 h1{font-size:clamp(32px,4vw,44px);line-height:1.05;font-weight:800;margin:0 0 24px}
 h2{font-size:22px;line-height:1.2;font-weight:800;margin:0 0 12px}
-main{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);min-height:100vh}
-#inputs{background:var(--sea);padding:32px clamp(16px,2.5vw,36px)}
-#results{padding:32px clamp(16px,3vw,48px);max-width:1000px}
+main{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);min-height:calc(100vh - 52px)}
+.inputs{background:var(--sea);padding:32px clamp(16px,2.5vw,36px)}
+.results{padding:32px clamp(16px,3vw,48px);max-width:1000px}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;margin-bottom:28px}
 label{display:block;font-weight:600;font-size:15px}
 input,select,button{font:inherit;color:inherit;width:100%;height:44px;border:1px solid var(--edge);border-radius:4px;background:var(--field);padding:0 10px}
@@ -44,10 +50,10 @@ svg text{fill:var(--soft);font-size:13px}
 .planbar button{width:auto;padding:0 14px}
 #undo{margin-bottom:12px}
 #compare{margin-bottom:44px}
-#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:20px 28px;margin-bottom:24px}
-#cards h3{display:flex;align-items:center;gap:10px;font-size:16px;line-height:1.3;margin:0 0 4px;overflow-wrap:anywhere}
-#cards strong{display:block;font-size:clamp(28px,3.4vw,38px);line-height:1.1;font-weight:800;margin-bottom:6px}
-#cards p{margin:0;font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:20px 28px;margin-bottom:24px}
+.cards h3{display:flex;align-items:center;gap:10px;font-size:16px;line-height:1.3;margin:0 0 4px;overflow-wrap:anywhere}
+.cards strong{display:block;font-size:clamp(28px,3.4vw,38px);line-height:1.1;font-weight:800;margin-bottom:6px}
+.cards p{margin:0;font-size:15px}
 thead th{overflow-wrap:anywhere;vertical-align:bottom}thead th:first-child{white-space:nowrap}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
@@ -59,8 +65,9 @@ th:first-child,td:first-child{text-align:left}
 </style>
 </head>
 <body>
-<main>
-<section id="inputs">
+<nav aria-label="Calculators"><a href="#growth">Investment growth</a><a href="#loan">Loan or cash</a></nav>
+<main id="view-growth">
+<section class="inputs" id="inputs">
 <h1>Investment growth</h1>
 <div id="tabs" role="group" aria-label="Plan to edit"></div>
 <button id="undo" type="button" hidden></button>
@@ -78,10 +85,10 @@ th:first-child,td:first-child{text-align:left}
 <div class="actions"><button id="add" type="button">Add a step</button><button id="reset" type="button">Reset to example</button></div>
 <p class="note" id="stepNote"></p>
 </section>
-<section id="results">
+<section class="results">
 <div id="compare">
 <h2 id="verdict"></h2>
-<div id="cards"></div>
+<div class="cards" id="cards"></div>
 <div class="plot"><svg id="lines" role="img" aria-label="Balance over time, one line per plan. The table below has the figures."></svg><div class="tip" hidden></div></div>
 <h2>Balance by year</h2>
 <div class="scroll"><table><thead id="cmpHead"></thead><tbody id="cmpRows"></tbody></table></div>
@@ -99,216 +106,62 @@ th:first-child,td:first-child{text-align:left}
 <p class="note">Assumes the same rate every year, before taxes, fees and inflation. Deposits made between compounding dates earn a proportional share of interest.</p>
 </section>
 </main>
+<main id="view-loan" hidden>
+<section class="inputs" id="loan-inputs">
+<h1>Loan or cash</h1>
+<h2>The purchase</h2>
+<div class="pair">
+<label>Price ($)<input id="loan-price" type="number" min="0" step="any" inputmode="decimal"></label>
+<label>Discount for cash ($)<input id="loan-discount" type="number" min="0" step="any" inputmode="decimal"></label>
+</div>
+<h2>The loan</h2>
+<div class="pair">
+<label>Down payment ($)<input id="loan-down" type="number" min="0" step="any" inputmode="decimal"></label>
+<label>Loan rate, APR (%)<input id="loan-apr" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
+<label>Length (months)<input id="loan-term" type="number" min="1" max="600" step="any" inputmode="decimal"></label>
+</div>
+<h2>Your investments</h2>
+<div class="pair">
+<label>Annual return (%)<input id="loan-return" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
+<label>Compounded<select id="loan-compound"><option value="1">Annually</option><option value="2">Semiannually</option><option value="4">Quarterly</option><option value="12">Monthly</option><option value="365">Daily</option></select></label>
+<label>Compare after (years)<input id="loan-horizon" type="number" min="1" max="100" step="any" inputmode="decimal"></label>
+</div>
+<button id="loan-reset" type="button">Reset to example</button>
+</section>
+<section class="results">
+<h2 class="verdict" id="loan-verdict"></h2>
+<p class="lead" id="loan-tie"></p>
+<div class="cards" id="loan-cards"></div>
+<h2>Who is ahead over time</h2>
+<p class="swatches"><span><i style="background:var(--p0)"></i>Loan ahead (above $0)</span><span><i style="background:var(--p1)"></i>Cash ahead (below $0)</span></p>
+<div class="plot"><svg id="loan-chart" role="img" aria-label="How far ahead the loan or paying cash is over time. The table below has the figures."></svg><div class="tip" hidden></div></div>
+<h2>Year by year</h2>
+<div class="scroll"><table><thead><tr><th>Year</th><th>Still owed</th><th>Take the loan</th><th>Pay cash</th></tr></thead><tbody id="loan-rows"></tbody></table></div>
+<p class="note">Both choices start with the full price in cash and use the same money each month: one makes loan payments, the other invests that amount. The totals are investments minus anything still owed, and leave out the value of what you bought, since you own it either way. Before taxes and loan fees. The loan’s cost is certain, but investment returns are not.</p>
+</section>
+</main>
 <script src="calc.js"></script>
+<script src="shared.js"></script>
+<script src="growth.js"></script>
+<script src="loan.js"></script>
 <script>
 {
-const $ = id => document.getElementById(id);
-const KEY = 'investment-plan', FIELDS = ['name', 'initial', 'rate', 'perYear', 'timing'], MAX_PLANS = 3;
-const DASH = ['', '9 5', '2 4'];
-const step = (amount, length) => ({ amount, length, unit: '12' });
-const plan = (name, steps) => ({ name, initial: '10000', rate: '7', perYear: '4', timing: 'end', steps });
-const example = () => ({ years: '20', active: 0, plans: [
-  plan('Step down to nothing', [step('4000', '1'), step('400', '1'), step('0', '1')]),
-  plan('Keep $400 going', [step('4000', '1'), step('400', '19')])] });
-const usd = n => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
-const short = n => '$' + n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 2 });
-const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
-const num = (v, lo, hi) => Math.min(hi, Math.max(lo, parseFloat(v) || 0));
-const span = m => [[Math.floor(m / 12), 'year'], [m % 12, 'month']].filter(p => p[0]).map(([n, w]) => `${n} ${w}${n > 1 ? 's' : ''}`).join(' ') || 'the start';
-const title = i => state.plans[i].name.trim() || `Plan ${i + 1}`;
-const key = i => `<svg class="key" viewBox="0 0 30 10" aria-hidden="true" style="height:10px"><line x1="0" x2="30" y1="5" y2="5" stroke="var(--p${i})" stroke-dasharray="${DASH[i]}"/></svg>`;
-let state = example(), runs = [], undo = null;
-const active = () => state.plans[state.active];
-
-// Saves from before plans existed hold one plan's fields at the top level.
-function load(saved) {
-  if (Array.isArray(saved?.plans) && saved.plans.length) return saved;
-  if (!Array.isArray(saved?.steps)) return null;
-  const { years, ...rest } = saved;
-  return { years, active: 0, plans: [{ ...rest, name: 'Plan 1' }] };
-}
-
-function drawTabs() {
-  const many = state.plans.length > 1;
-  $('tabs').innerHTML = (many ? state.plans.map((p, i) => `<button type="button" data-i="${i}" aria-pressed="${i === state.active}">${key(i)}${esc(title(i))}</button>`).join('') : '')
-    + (state.plans.length < MAX_PLANS ? '<button type="button" id="addPlan">+ Compare another plan</button>' : '');
-  $('remove').hidden = !many;
-  $('yearsLabel').textContent = many ? 'Years (all plans)' : 'Years to project';
-  $('undo').hidden = !undo;
-  if (undo) $('undo').textContent = undo.label;
-}
-
-function drawInputs() {
-  drawTabs();
-  FIELDS.forEach(f => $(f).value = active()[f]);
-  $('years').value = state.years;
-  $('steps').innerHTML = active().steps.map((s, i) => `<div class="step" data-i="${i}">
-    <input id="amount${i}" data-k="amount" type="number" min="0" step="any" inputmode="decimal" aria-label="Step ${i + 1}, dollars per month">
-    <input id="length${i}" data-k="length" type="number" min="0" step="any" inputmode="decimal" aria-label="Step ${i + 1}, how long">
-    <select id="unit${i}" data-k="unit" aria-label="Step ${i + 1}, years or months"><option value="12">years</option><option value="1">months</option></select>
-    <button type="button" aria-label="Remove step ${i + 1}">×</button></div>`).join('');
-  $('steps').querySelectorAll('[data-k]').forEach(e => e.value = active().steps[e.parentNode.dataset.i][e.dataset.k]);
-}
-
-const readSteps = p => p.steps.map(s => ({ amount: num(s.amount, 0, 1e9), months: Math.round(num(s.length, 0, 1200) * s.unit) }));
-
-// Calls row(from, to, label) for each year, ending with a part year if there is one.
-function byYear(months, row) {
-  let out = '';
-  for (let from = 0; from < months; from += 12) {
-    const to = Math.min(from + 12, months);
-    out += `<tr><td>${to % 12 ? span(to) : to / 12}</td>${row(from, to).map(v => `<td>${usd(v)}</td>`).join('')}</tr>`;
-  }
-  return out;
-}
-
-function update() {
-  const months = Math.max(1, Math.round(num(state.years, 0, 100) * 12));
-  runs = state.plans.map(p => Calc.project({ initial: num(p.initial, 0, 1e12), rate: num(p.rate, 0, 100), perYear: +p.perYear, months, timing: p.timing, steps: readSteps(p) }));
-  showPlan(months);
-  $('compare').hidden = $('detail').hidden = runs.length < 2;
-  if (runs.length > 1) showComparison(months);
-  draw();
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
-}
-
-function showPlan(months) {
-  const points = runs[state.active], last = points.at(-1), planned = readSteps(active()).reduce((t, s) => t + s.months, 0);
-  $('detail').textContent = `${title(state.active)}, in detail`;
-  $('after').textContent = `After ${span(months)} you would have`;
-  $('total').textContent = usd(last.balance);
-  $('paid').textContent = usd(last.paidIn);
-  $('gain').textContent = usd(last.interest);
-  $('stepNote').textContent = planned > months
-    ? `These steps cover ${span(planned)}, longer than the projection. Only the first ${span(months)} count.`
-    : planned < months ? (planned ? `These steps cover ${span(planned)}. After that nothing more goes in, and the balance keeps growing until the end.` : 'No monthly deposits. Only the starting amount grows.') : 'These steps cover the whole projection.';
-  $('rows').innerHTML = byYear(months, (a, b) => [points[b].paidIn - points[a].paidIn, points[b].interest - points[a].interest, points[b].balance]);
-}
-
-function showComparison(months) {
-  const ends = runs.map(r => r.at(-1)), order = ends.map((e, i) => i).sort((a, b) => ends[b].balance - ends[a].balance);
-  const [best, next] = order, lead = ends[best].balance - ends[next].balance;
-  $('verdict').textContent = lead < 0.5 ? `After ${span(months)}, the top plans end up even`
-    : `After ${span(months)}, “${title(best)}” is ahead by ${usd(lead)}`;
-  const diff = (k, i) => { const d = Math.round(ends[i][k]) - Math.round(ends[0][k]); return d ? `${usd(Math.abs(d))} ${d > 0 ? 'more' : 'less'}` : 'the same'; };
-  $('cards').innerHTML = ends.map((e, i) => `<div><h3>${key(i)}${esc(title(i))}</h3><strong>${usd(e.balance)}</strong>
-    <p>You put in <b>${usd(e.paidIn)}</b></p><p>Interest earned <b>${usd(e.interest)}</b></p>
-    ${i ? `<p class="note">Next to “${esc(title(0))}”: put in ${diff('paidIn', i)}, end with ${diff('balance', i)}.</p>` : ''}</div>`).join('');
-  $('cmpHead').innerHTML = `<tr><th>Year</th>${runs.map((r, i) => `<th>${esc(title(i))}</th>`).join('')}</tr>`;
-  $('cmpRows').innerHTML = byYear(months, (a, b) => runs.map(r => r[b].balance));
-}
-
-// Draws gridlines and labels, then whatever marks(x, y) returns. Keeps the scale for hovering.
-function chart(svg, max, marks) {
-  const W = svg.clientWidth, H = svg.clientHeight, L = 62, R = 12, T = 12, B = 30;
-  if (!W) return;
-  const n = runs[0].length - 1;
-  max ||= 1;
-  const raw = max / 4, mag = 10 ** Math.floor(Math.log10(raw)), unit = [1, 2, 2.5, 5, 10].find(u => u * mag >= raw) * mag;
-  const top = Math.ceil(max / unit - 1e-9) * unit;
-  const x = m => L + m / n * (W - L - R), y = v => H - B - v / top * (H - T - B);
-  let s = '';
-  for (let v = 0; v <= top * 1.001; v += unit) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${short(v)}</text>`;
-  s += marks(x, y, n);
-  const byMonth = n < 24, all = byMonth ? n : n / 12, room = Math.max(2, (W - L - R) / 70);
-  const gap = [1, 2, 3, 5, 10, 20, 25, 50].find(g => all / g <= room) || 50;
-  for (let t = 0; t <= all; t += gap) {
-    const px = x(byMonth ? t : t * 12);
-    s += `<text x="${px}" y="${H - 8}" text-anchor="${t && px > W - 40 ? 'end' : t ? 'middle' : 'start'}">${t ? (byMonth ? 'Mo ' : 'Yr ') + t : 'Now'}</text>`;
-  }
-  svg.innerHTML = s + `<line class="cross" y1="${T}" y2="${H - B}" stroke="var(--ink)" stroke-width="1.5" visibility="hidden"/>`;
-  svg.scale = { x, L, R, W, n };
-  svg.nextElementSibling.hidden = true;
-}
-const path = (points, k, x, y) => points.map(p => `${x(p.month).toFixed(1)},${y(p[k]).toFixed(1)}`);
-
-function draw() {
-  if (!runs.length) return;
-  const points = runs[state.active];
-  chart($('chart'), points.at(-1).balance, (x, y, n) => {
-    const paid = path(points, 'paidIn', x, y), bal = path(points, 'balance', x, y);
-    return `<polygon points="${x(0)},${y(0)} ${paid.join(' ')} ${x(n)},${y(0)}" fill="var(--paid)"/>
-      <polygon points="${bal.join(' ')} ${[...paid].reverse().join(' ')}" fill="var(--gain)"/>
-      <polyline points="${paid.join(' ')}" fill="none" stroke="var(--bg)" stroke-width="2"/>`;
+const VIEWS = ['growth', 'loan'];
+function showView() {
+  const view = VIEWS.find(v => '#' + v === location.hash) || VIEWS[0];
+  VIEWS.forEach(v => {
+    $('view-' + v).hidden = v !== view;
+    const link = document.querySelector(`nav a[href="#${v}"]`);
+    if (v === view) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   });
-  if (runs.length > 1) chart($('lines'), Math.max(...runs.map(r => r.at(-1).balance)), (x, y) => runs.map((r, i) =>
-    `<polyline points="${path(r, 'balance', x, y).join(' ')}" fill="none" stroke="var(--p${i})" stroke-width="3" stroke-dasharray="${DASH[i]}"/>`).join(''));
 }
-
-function hoverable(svg, text) {
-  const tip = svg.nextElementSibling;
-  const show = e => {
-    if (!svg.scale) return;
-    const { x, L, R, W, n } = svg.scale, cross = svg.querySelector('.cross');
-    const px = e.clientX - svg.getBoundingClientRect().left;
-    const m = Math.round(Math.min(1, Math.max(0, (px - L) / (W - L - R))) * n);
-    cross.setAttribute('x1', x(m)); cross.setAttribute('x2', x(m)); cross.setAttribute('visibility', 'visible');
-    tip.innerHTML = `<b>${m ? 'After ' + span(m) : 'Start'}</b><br>${text(m)}`;
-    tip.hidden = false;
-    tip.style.left = '0px';
-    const w = tip.offsetWidth;
-    tip.style.left = Math.max(0, x(m) + 12 + w > W ? x(m) - 12 - w : x(m) + 12) + 'px';
-  };
-  svg.addEventListener('pointermove', show);
-  svg.addEventListener('pointerdown', show);
-  svg.addEventListener('pointerleave', () => { tip.hidden = true; svg.querySelector('.cross')?.setAttribute('visibility', 'hidden'); });
-}
-hoverable($('chart'), m => { const p = runs[state.active][m]; return `Balance ${usd(p.balance)}<br>Interest ${usd(p.interest)}<br>Put in ${usd(p.paidIn)}`; });
-hoverable($('lines'), m => runs.map((r, i) => `${esc(title(i))}: ${usd(r[m].balance)}`).join('<br>'));
-
-const refresh = () => { drawInputs(); update(); };
-const remember = label => undo = { label, state: structuredClone(state) };
-
-$('inputs').addEventListener('input', e => {
-  const k = e.target.dataset.k, id = e.target.id;
-  if (k) active().steps[e.target.parentNode.dataset.i][k] = e.target.value;
-  else if (id === 'years') state.years = e.target.value;
-  else active()[id] = e.target.value;
-  undo = null;
-  drawTabs(); update();
-});
-$('tabs').addEventListener('click', e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  if (b.id === 'addPlan') {
-    undo = null;
-    state.plans.push({ ...structuredClone(active()), name: `Plan ${state.plans.length + 1}` });
-    state.active = state.plans.length - 1;
-    refresh(); $('name').select();
-  } else {
-    state.active = +b.dataset.i;
-    refresh(); $('tabs').children[state.active].focus();
-  }
-});
-$('remove').addEventListener('click', () => {
-  remember(`Undo removing “${title(state.active)}”`);
-  state.plans.splice(state.active, 1);
-  state.active = Math.max(0, state.active - 1);
-  refresh(); $('undo').focus();
-});
-$('undo').addEventListener('click', () => { state = undo.state; undo = null; refresh(); $('name').focus(); });
-$('steps').addEventListener('click', e => {
-  if (e.target.tagName !== 'BUTTON') return;
-  undo = null;
-  active().steps.splice(e.target.parentNode.dataset.i, 1);
-  refresh(); $('add').focus();
-});
-$('add').addEventListener('click', () => {
-  undo = null;
-  active().steps.push(step('500', '1'));
-  refresh(); $('amount' + (active().steps.length - 1)).select();
-});
-$('reset').addEventListener('click', () => { remember('Undo reset'); state = example(); refresh(); $('undo').focus(); });
-
-const ro = new ResizeObserver(draw);
+addEventListener('hashchange', showView);
 function start(kept) {
-  let saved = load(kept);
-  try { saved ??= load(JSON.parse(localStorage.getItem(KEY))); } catch {}
-  if (saved) state = saved;
-  refresh(); ro.observe($('chart'));
+  // Before the loan calculator existed, the whole state was the growth one.
+  Growth.start(kept?.growth ?? kept); Loan.start(kept?.loan); showView();
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => state);
+hot?.snapshot?.(() => ({ growth: Growth.state(), loan: Loan.state() }));
 hot?.ready ? hot.ready(start) : start(hot?.data);
 }
 </script>
