@@ -1,10 +1,10 @@
 // Investment growth: one to three plans whose deposits change over time.
 let Growth;
 {
-const KEY = 'investment-plan', FIELDS = ['name', 'initial', 'rate', 'perYear', 'timing'], MAX_PLANS = 3;
+const KEY = 'investment-plan', FIELDS = ['name', 'initial', 'rate', 'perYear', 'timing', 'tax'], MAX_PLANS = 3;
 const DASH = ['', '9 5', '2 4'];
 const step = (amount, length) => ({ amount, length, unit: '12' });
-const plan = (name, steps) => ({ name, initial: '10000', rate: '7', perYear: '4', timing: 'end', steps });
+const plan = (name, steps) => ({ name, initial: '10000', rate: '7', perYear: '4', timing: 'end', tax: '0', steps });
 const example = () => ({ years: '20', active: 0, plans: [
   plan('Step down to nothing', [step('4000', '1'), step('400', '1'), step('0', '1')]),
   plan('Keep $400 going', [step('4000', '1'), step('400', '19')])] });
@@ -13,12 +13,13 @@ const key = i => `<svg class="key" viewBox="0 0 30 10" aria-hidden="true" style=
 let state = example(), runs = [], undo = null;
 const active = () => state.plans[state.active];
 
-// Saves from before plans existed hold one plan's fields at the top level.
+// Saves from before plans existed hold one plan's fields at the top level, and
+// saves from before the tax box have no tax, which counts as 0%.
 function load(saved) {
-  if (Array.isArray(saved?.plans) && saved.plans.length) return saved;
+  if (Array.isArray(saved?.plans) && saved.plans.length) return { ...saved, plans: saved.plans.map(p => ({ tax: '0', ...p })) };
   if (!Array.isArray(saved?.steps)) return null;
   const { years, ...rest } = saved;
-  return { years, active: 0, plans: [{ ...rest, name: 'Plan 1' }] };
+  return { years, active: 0, plans: [{ tax: '0', ...rest, name: 'Plan 1' }] };
 }
 
 function drawTabs() {
@@ -47,7 +48,7 @@ const readSteps = p => p.steps.map(s => ({ amount: num(s.amount, 0, 1e9), months
 
 function update() {
   const months = Math.max(1, Math.round(num(state.years, 0, 100) * 12));
-  runs = state.plans.map(p => Calc.project({ initial: num(p.initial, 0, 1e12), rate: num(p.rate, 0, 100), perYear: +p.perYear, months, timing: p.timing, steps: readSteps(p) }));
+  runs = state.plans.map(p => Calc.project({ initial: num(p.initial, 0, 1e12), rate: num(p.rate, 0, 100), perYear: +p.perYear, months, timing: p.timing, tax: num(p.tax, 0, 100), steps: readSteps(p) }));
   showPlan(months);
   $('compare').hidden = $('detail').hidden = runs.length < 2;
   if (runs.length > 1) showComparison(months);
@@ -58,27 +59,34 @@ function update() {
 function showPlan(months) {
   const points = runs[state.active], last = points.at(-1), planned = readSteps(active()).reduce((t, s) => t + s.months, 0);
   $('detail').textContent = `${title(state.active)}, in detail`;
-  $('after').textContent = `After ${span(months)} you would have`;
-  $('total').textContent = usd(last.balance);
+  const taxed = num(active().tax, 0, 100) > 0;
+  $('after').textContent = `After ${span(months)} you would have${taxed ? ', after tax' : ''}`;
+  $('total').textContent = usd(last.net);
   $('paid').textContent = usd(last.paidIn);
-  $('gain').textContent = usd(last.interest);
+  $('gain').textContent = usd(last.kept);
+  $('gainLabel').textContent = $('gainHead').textContent = taxed ? 'Interest after tax' : 'Interest earned';
+  $('netHead').textContent = taxed ? 'Balance after tax' : 'Balance';
+  $('taxLine').hidden = !taxed;
+  $('taxPaid').textContent = usd(last.tax);
   $('stepNote').textContent = planned > months
     ? `These steps cover ${span(planned)}, longer than the projection. Only the first ${span(months)} count.`
     : planned < months ? (planned ? `These steps cover ${span(planned)}. After that nothing more goes in, and the balance keeps growing until the end.` : 'No monthly deposits. Only the starting amount grows.') : 'These steps cover the whole projection.';
-  $('rows').innerHTML = byYear(months, (a, b) => [points[b].paidIn - points[a].paidIn, points[b].interest - points[a].interest, points[b].balance]);
+  $('rows').innerHTML = byYear(months, (a, b) => [points[b].paidIn - points[a].paidIn, points[b].kept - points[a].kept, points[b].net]);
 }
 
 function showComparison(months) {
-  const ends = runs.map(r => r.at(-1)), order = ends.map((e, i) => i).sort((a, b) => ends[b].balance - ends[a].balance);
-  const [best, next] = order, lead = ends[best].balance - ends[next].balance;
+  const ends = runs.map(r => r.at(-1)), order = ends.map((e, i) => i).sort((a, b) => ends[b].net - ends[a].net);
+  const [best, next] = order, lead = ends[best].net - ends[next].net;
+  const taxed = ends.some(e => e.tax > 0);
+  $('cmpTitle').textContent = taxed ? 'Balance by year, after tax' : 'Balance by year';
   $('verdict').textContent = lead < 0.5 ? `After ${span(months)}, the top plans end up even`
     : `After ${span(months)}, “${title(best)}” is ahead by ${usd(lead)}`;
   const diff = (k, i) => { const d = Math.round(ends[i][k]) - Math.round(ends[0][k]); return d ? `${usd(Math.abs(d))} ${d > 0 ? 'more' : 'less'}` : 'the same'; };
-  $('cards').innerHTML = ends.map((e, i) => `<div><h3>${key(i)}${esc(title(i))}</h3><strong>${usd(e.balance)}</strong>
-    <p>You put in <b>${usd(e.paidIn)}</b></p><p>Interest earned <b>${usd(e.interest)}</b></p>
-    ${i ? `<p class="note">Next to “${esc(title(0))}”: put in ${diff('paidIn', i)}, end with ${diff('balance', i)}.</p>` : ''}</div>`).join('');
+  $('cards').innerHTML = ends.map((e, i) => `<div><h3>${key(i)}${esc(title(i))}</h3><strong>${usd(e.net)}</strong>
+    <p>You put in <b>${usd(e.paidIn)}</b></p><p>${e.tax ? 'Interest after tax' : 'Interest earned'} <b>${usd(e.kept)}</b></p>${e.tax ? `<p>Tax on the gains <b>${usd(e.tax)}</b></p>` : ''}
+    ${i ? `<p class="note">Next to “${esc(title(0))}”: put in ${diff('paidIn', i)}, end with ${diff('net', i)}.</p>` : ''}</div>`).join('');
   $('cmpHead').innerHTML = `<tr><th>Year</th>${runs.map((r, i) => `<th>${esc(title(i))}</th>`).join('')}</tr>`;
-  $('cmpRows').innerHTML = byYear(months, (a, b) => runs.map(r => r[b].balance));
+  $('cmpRows').innerHTML = byYear(months, (a, b) => runs.map(r => r[b].net));
 }
 
 const path = (points, k, x, y) => points.map(p => `${x(p.month).toFixed(1)},${y(p[k]).toFixed(1)}`);
@@ -86,18 +94,18 @@ const path = (points, k, x, y) => points.map(p => `${x(p.month).toFixed(1)},${y(
 function draw() {
   if (!runs.length) return;
   const points = runs[state.active], n = points.length - 1;
-  chart($('chart'), n, 0, points.at(-1).balance, (x, y) => {
-    const paid = path(points, 'paidIn', x, y), bal = path(points, 'balance', x, y);
+  chart($('chart'), n, 0, points.at(-1).net, (x, y) => {
+    const paid = path(points, 'paidIn', x, y), bal = path(points, 'net', x, y);
     return `<polygon points="${x(0)},${y(0)} ${paid.join(' ')} ${x(n)},${y(0)}" fill="var(--paid)"/>
       <polygon points="${bal.join(' ')} ${[...paid].reverse().join(' ')}" fill="var(--gain)"/>
       <polyline points="${paid.join(' ')}" fill="none" stroke="var(--bg)" stroke-width="2"/>`;
   });
-  if (runs.length > 1) chart($('lines'), n, 0, Math.max(...runs.map(r => r.at(-1).balance)), (x, y) => runs.map((r, i) =>
-    `<polyline points="${path(r, 'balance', x, y).join(' ')}" fill="none" stroke="var(--p${i})" stroke-width="3" stroke-dasharray="${DASH[i]}"/>`).join(''));
+  if (runs.length > 1) chart($('lines'), n, 0, Math.max(...runs.map(r => r.at(-1).net)), (x, y) => runs.map((r, i) =>
+    `<polyline points="${path(r, 'net', x, y).join(' ')}" fill="none" stroke="var(--p${i})" stroke-width="3" stroke-dasharray="${DASH[i]}"/>`).join(''));
 }
 
-hoverable($('chart'), m => { const p = runs[state.active][m]; return `Balance ${usd(p.balance)}<br>Interest ${usd(p.interest)}<br>Put in ${usd(p.paidIn)}`; });
-hoverable($('lines'), m => runs.map((r, i) => `${esc(title(i))}: ${usd(r[m].balance)}`).join('<br>'));
+hoverable($('chart'), m => { const p = runs[state.active][m]; const t = p.tax ? ' after tax' : ''; return `Balance${t} ${usd(p.net)}<br>Interest${t} ${usd(p.kept)}<br>Put in ${usd(p.paidIn)}`; });
+hoverable($('lines'), m => runs.map((r, i) => `${esc(title(i))}: ${usd(r[m].net)}`).join('<br>'));
 
 const refresh = () => { drawInputs(); update(); };
 const remember = label => undo = { label, state: structuredClone(state) };

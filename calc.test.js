@@ -67,3 +67,12 @@ test('tax comes off the gains only, and raises the return the loan needs', () =>
   assert.ok(taxed > 6);
   near(Calc.loanOrCash({ ...deal, tax: 15, rate: taxed }).points.at(-1).gap, 0);
 });
+
+test('tax on a growing plan comes off the interest, never the deposits', () => {
+  const plan = { initial: 1000, rate: 7, perYear: 4, months: 36, steps: [{ amount: 200, months: 12 }] };
+  const before = end(plan), got = end({ ...plan, tax: 20 });
+  near(got.balance, before.balance);
+  near(got.net, before.balance - 0.2 * (before.balance - 3400));
+  near(got.paidIn + got.kept, got.net);
+  near(before.net, before.balance);
+});

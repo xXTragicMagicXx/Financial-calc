@@ -54,7 +54,7 @@ svg text{fill:var(--soft);font-size:13px}
 .cards h3{display:flex;align-items:center;gap:10px;font-size:16px;line-height:1.3;margin:0 0 4px;overflow-wrap:anywhere}
 .cards strong{display:block;font-size:clamp(28px,3.4vw,38px);line-height:1.1;font-weight:800;margin-bottom:6px}
 .cards p{margin:0;font-size:15px}
-thead th{overflow-wrap:anywhere;vertical-align:bottom}thead th:first-child{white-space:nowrap}
+thead th{overflow-wrap:break-word;vertical-align:bottom}thead th:first-child{white-space:nowrap}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line)}
@@ -77,7 +77,8 @@ th:first-child,td:first-child{text-align:left}
 <label>Annual rate (%)<input id="rate" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
 <label><span id="yearsLabel">Years to project</span><input id="years" type="number" min="1" max="100" step="any" inputmode="decimal"></label>
 <label>Compounded<select id="perYear"><option value="1">Annually</option><option value="2">Semiannually</option><option value="4">Quarterly</option><option value="12">Monthly</option><option value="365">Daily</option></select></label>
-<label style="grid-column:1/-1">Deposits are made<select id="timing"><option value="end">At the end of each month</option><option value="start">At the start of each month</option></select></label>
+<label>Deposits made<select id="timing"><option value="end">Month end</option><option value="start">Month start</option></select></label>
+<label>Tax on gains (%)<input id="tax" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
 </div>
 <h2>Monthly deposits</h2>
 <div class="step head" aria-hidden="true"><span>$ per month</span><span>For</span></div>
@@ -90,7 +91,7 @@ th:first-child,td:first-child{text-align:left}
 <h2 id="verdict"></h2>
 <div class="cards" id="cards"></div>
 <div class="plot"><svg id="lines" role="img" aria-label="Balance over time, one line per plan. The table below has the figures."></svg><div class="tip" hidden></div></div>
-<h2>Balance by year</h2>
+<h2 id="cmpTitle"></h2>
 <div class="scroll"><table><thead id="cmpHead"></thead><tbody id="cmpRows"></tbody></table></div>
 </div>
 <h2 id="detail"></h2>
@@ -98,12 +99,13 @@ th:first-child,td:first-child{text-align:left}
 <div id="total"></div>
 <div class="split">
 <div><i style="background:var(--paid)"></i>You put in <b id="paid"></b></div>
-<div><i style="background:var(--gain)"></i>Interest earned <b id="gain"></b></div>
+<div><i style="background:var(--gain)"></i><span id="gainLabel"></span> <b id="gain"></b></div>
+<div id="taxLine">Tax on the gains <b id="taxPaid"></b></div>
 </div>
 <div class="plot"><svg id="chart" role="img" aria-label="Balance over time, split into money put in and interest. The table below has the figures."></svg><div class="tip" hidden></div></div>
 <h2>Year by year</h2>
-<div class="scroll"><table><thead><tr><th>Year</th><th>Deposited</th><th>Interest</th><th>Balance</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p class="note">Assumes the same rate every year, before taxes, fees and inflation. Deposits made between compounding dates earn a proportional share of interest.</p>
+<div class="scroll"><table><thead><tr><th>Year</th><th>Deposited</th><th id="gainHead"></th><th id="netHead"></th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">Assumes the same rate every year, before fees and inflation. Any tax is charged once, on the gains, as if you sold everything on the date shown. Interest from a savings account is usually taxed every year instead, which costs a little more. Deposits made between compounding dates earn a proportional share of interest.</p>
 </section>
 </main>
 <main id="view-loan" hidden>
