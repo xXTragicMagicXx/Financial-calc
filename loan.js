@@ -1,8 +1,8 @@
 // Loan or cash: borrow and invest the money, or pay up front.
 let Loan;
 {
-const KEY = 'loan-or-cash', IDS = ['price', 'discount', 'down', 'apr', 'term', 'return', 'compound', 'horizon'];
-const example = () => ({ price: '35000', discount: '0', down: '5000', apr: '6.5', term: '60', return: '8', compound: '12', horizon: '5' });
+const KEY = 'loan-or-cash', IDS = ['price', 'discount', 'down', 'apr', 'term', 'return', 'compound', 'horizon', 'tax'];
+const example = () => ({ price: '35000', discount: '0', down: '5000', apr: '6.5', term: '60', return: '8', compound: '12', horizon: '5', tax: '15' });
 const field = id => $('loan-' + id);
 let state = example(), result;
 
@@ -13,6 +13,7 @@ function readDeal() {
     apr: num(state.apr, 0, 100), term: Math.max(1, Math.round(num(state.term, 0, 600))),
     rate: num(state.return, 0, 100), perYear: +state.compound,
     months: Math.max(1, Math.round(num(state.horizon, 0, 100) * 12)),
+    tax: num(state.tax, 0, 100),
   };
 }
 
@@ -23,17 +24,18 @@ function update() {
   $('loan-verdict').textContent = !gap ? `After ${when}, both choices leave you even`
     : `After ${when}, ${gap > 0 ? 'taking the loan' : 'paying cash'} leaves you ${usd(Math.abs(gap))} better off`;
   $('loan-tie').textContent = !result.borrowed ? 'The down payment covers the whole price, so there is no loan to compare.'
-    : tie === null ? 'With this discount, no realistic return makes the loan worth it.'
+    : tie === null ? 'No realistic return makes this loan worth it.'
     : tie === 0 ? 'The loan costs so little that it wins at any return above 0%.'
-    : `The loan wins only if your investments return more than about ${tie.toFixed(2)}% a year. You entered ${deal.rate}%.`;
+    : `The loan wins only if your investments return more than about ${tie.toFixed(2)}% a year${deal.tax ? ' before tax' : ''}. You entered ${deal.rate}%.`;
   const row = (label, value) => `<p>${label} <b>${usd(value)}</b></p>`;
   $('loan-cards').innerHTML = `
     <div><h3>Take the loan</h3><strong>${usd(end.loanNet)}</strong>
-      ${row('You invest at the start', result.borrowed)}${row('It grows to', end.invested)}${end.owed > 0.5 ? row('You still owe', end.owed) : ''}
+      ${row('You invest at the start', result.borrowed)}${row('It grows to', end.loanGrown)}${deal.tax ? row('Tax on the gains', end.loanTax) : ''}${end.owed > 0.5 ? row('You still owe', end.owed) : ''}
       ${row('Monthly payment', result.payment)}${row('Interest over the whole loan', result.loanInterest)}</div>
     <div><h3>Pay cash</h3><strong>${usd(end.cashNet)}</strong>
       ${row('You invest at the start', deal.discount)}${row('You invest each month', result.payment)}
-      <p>For <b>${span(Math.min(deal.term, deal.months))}</b></p></div>`;
+      <p>For <b>${span(Math.min(deal.term, deal.months))}</b></p>
+      ${row('It grows to', end.cashGrown)}${deal.tax ? row('Tax on the gains', end.cashTax) : ''}</div>`;
   $('loan-rows').innerHTML = byYear(deal.months, (a, b) => { const p = result.points[b]; return [p.owed, p.loanNet, p.cashNet]; });
   draw();
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
@@ -61,7 +63,8 @@ Loan = {
   start(kept) {
     let saved = kept;
     try { saved ??= JSON.parse(localStorage.getItem(KEY)); } catch {}
-    state = { ...state, ...saved };
+    // Inputs saved before the tax field existed keep their results: no tax.
+    if (saved) state = { ...state, tax: '0', ...saved };
     refresh(); ro.observe($('loan-chart'));
   },
   state: () => state,

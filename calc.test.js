@@ -57,3 +57,13 @@ test('a cash discount raises the return needed, and 0% APR beats cash without on
   assert.equal(Calc.breakEven({ ...deal, apr: 0 }), 0);
   assert.equal(Calc.breakEven({ ...deal, discount: 35000 }), null);
 });
+
+test('tax comes off the gains only, and raises the return the loan needs', () => {
+  const end = Calc.loanOrCash({ ...deal, tax: 15 }).points.at(-1), i = 0.08 / 12, pay = Calc.payment(30000, 6, 60);
+  const loan = 30000 * (1 + i) ** 60, cash = pay * ((1 + i) ** 60 - 1) / i;
+  near(end.loanNet, loan - 0.15 * (loan - 30000));
+  near(end.cashNet, cash - 0.15 * (cash - pay * 60));
+  const taxed = Calc.breakEven({ ...deal, tax: 15 });
+  assert.ok(taxed > 6);
+  near(Calc.loanOrCash({ ...deal, tax: 15, rate: taxed }).points.at(-1).gap, 0);
+});

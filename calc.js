@@ -53,18 +53,21 @@ const Calc = {
   // money leaving their paycheck every month, so the gap is a fair comparison.
   //
   // deal = { price, discount (for paying cash), down, apr, term (months),
-  //          rate, perYear (investment), months (when to compare) }
+  //          rate, perYear (investment), months (when to compare),
+  //          tax (percent of investment gains, paid when you sell) }
   loanOrCash(deal) {
     const borrowed = deal.price - deal.down;
     const payment = Calc.payment(borrowed, deal.apr, deal.term);
     const grow = (initial, steps) => Calc.project({ initial, steps, rate: deal.rate, perYear: deal.perYear, months: deal.months, timing: 'end' });
     const invested = grow(borrowed, []);
     const cash = grow(deal.discount, [{ amount: payment, months: deal.term }]);
+    const taxOn = p => p.interest * (deal.tax || 0) / 100;
     let owed = borrowed;
     const points = invested.map((p, m) => {
       if (m) owed = m >= deal.term ? 0 : owed * (1 + deal.apr / 1200) - payment;
-      const loanNet = p.balance - owed, cashNet = cash[m].balance;
-      return { month: m, owed, invested: p.balance, loanNet, cashNet, gap: loanNet - cashNet };
+      const loanTax = taxOn(p), cashTax = taxOn(cash[m]);
+      const loanNet = p.balance - loanTax - owed, cashNet = cash[m].balance - cashTax;
+      return { month: m, owed, loanGrown: p.balance, cashGrown: cash[m].balance, loanTax, cashTax, loanNet, cashNet, gap: loanNet - cashNet };
     });
     return { borrowed, payment, loanInterest: payment * deal.term - borrowed, points };
   },

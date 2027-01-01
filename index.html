@@ -124,7 +124,8 @@ th:first-child,td:first-child{text-align:left}
 <div class="pair">
 <label>Annual return (%)<input id="loan-return" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
 <label>Compounded<select id="loan-compound"><option value="1">Annually</option><option value="2">Semiannually</option><option value="4">Quarterly</option><option value="12">Monthly</option><option value="365">Daily</option></select></label>
-<label>Compare after (years)<input id="loan-horizon" type="number" min="1" max="100" step="any" inputmode="decimal"></label>
+<label>Tax on gains (%)<input id="loan-tax" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
+<label>Years to compare<input id="loan-horizon" type="number" min="1" max="100" step="any" inputmode="decimal"></label>
 </div>
 <button id="loan-reset" type="button">Reset to example</button>
 </section>
@@ -137,7 +138,7 @@ th:first-child,td:first-child{text-align:left}
 <div class="plot"><svg id="loan-chart" role="img" aria-label="How far ahead the loan or paying cash is over time. The table below has the figures."></svg><div class="tip" hidden></div></div>
 <h2>Year by year</h2>
 <div class="scroll"><table><thead><tr><th>Year</th><th>Still owed</th><th>Take the loan</th><th>Pay cash</th></tr></thead><tbody id="loan-rows"></tbody></table></div>
-<p class="note">Both choices start with the full price in cash and use the same money each month: one makes loan payments, the other invests that amount. The totals are investments minus anything still owed, and leave out the value of what you bought, since you own it either way. Before taxes and loan fees. The loan’s cost is certain, but investment returns are not.</p>
+<p class="note">Both choices start with the full price in cash and use the same money each month: one makes loan payments, the other invests that amount. The totals are investments minus anything still owed, and leave out the value of what you bought, since you own it either way. Tax is charged once, on the gains, as if you sold everything on that date. Interest from a savings account is usually taxed every year instead, which costs a little more. Loan fees are not included. The loan’s cost is certain, but investment returns are not.</p>
 </section>
 </main>
 <script src="calc.js"></script>
