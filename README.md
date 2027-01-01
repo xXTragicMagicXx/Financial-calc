@@ -1,7 +1,7 @@
 # Financial-calc
 
 An investment growth calculator where the monthly deposit can change over time,
-for example $4,000 a month for a year, then $400, then nothing.
+for example $4,000 a month for a year, then $400, then nothing. Compare up to three plans side by side.
 
 Open `index.html` in a browser. There is nothing to install or build.
 
