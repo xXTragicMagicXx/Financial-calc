@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Investment growth calculator</title>
+<meta name="claude:search" content="Compound interest calculator where the monthly deposit can change over time. Enter a starting amount, rate, compounding frequency and a list of deposit steps, and see the balance as a chart and a year-by-year table. Also called an investment, savings or future value calculator.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#143442);--ink:light-dark(#13242e,#eef3ee);--soft:light-dark(#465a65,#a9bcc5);--line:light-dark(#cdd3cb,#2d444f);--field:light-dark(#fff,#0d1c24);--edge:light-dark(#5f7e8b,#6d8d9b);--paid:light-dark(#2487ab,#2f95ba);--gain:light-dark(#d6127e,#e2458f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(32px,4vw,44px);line-height:1.05;font-weight:800;margin:0 0 24px}
+h2{font-size:22px;line-height:1.2;font-weight:800;margin:0 0 12px}
+main{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);min-height:100vh}
+#inputs{background:var(--sea);padding:32px clamp(16px,2.5vw,36px)}
+#results{padding:32px clamp(16px,3vw,48px);max-width:1000px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;margin-bottom:28px}
+label{display:block;font-weight:600;font-size:15px}
+input,select,button{font:inherit;color:inherit;width:100%;height:44px;border:1px solid var(--edge);border-radius:4px;background:var(--field);padding:0 10px}
+label input,label select{margin-top:4px;font-weight:400}
+button{cursor:pointer;font-weight:600}button:hover{background:var(--sea)}
+:focus-visible{outline:3px solid var(--gain);outline-offset:2px}
+.step{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1.1fr) 44px;gap:8px;margin-bottom:8px}
+.step button{padding:0;font-size:22px}
+.head{font-weight:600;font-size:14px;margin-bottom:4px}
+.note{color:var(--soft);font-size:14px;margin:10px 0 0}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+#total{font-size:clamp(44px,7vw,76px);line-height:1;font-weight:800;margin:4px 0 16px;overflow-wrap:anywhere}
+.split{display:flex;flex-wrap:wrap;gap:8px 32px;margin-bottom:20px}
+.split b{font-size:22px;font-weight:800}
+.split i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:8px}
+#plot{position:relative;margin-bottom:36px}
+svg{display:block;width:100%;height:340px;touch-action:pan-y}
+svg text{fill:var(--soft);font-size:13px}
+#tip{position:absolute;top:8px;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:4px;font-size:14px;white-space:nowrap}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}svg{height:280px}}
+</style>
+</head>
+<body>
+<main>
+<section id="inputs">
+<h1>Investment growth</h1>
+<div class="pair">
+<label>Starting amount ($)<input id="initial" type="number" min="0" step="any" inputmode="decimal"></label>
+<label>Annual rate (%)<input id="rate" type="number" min="0" max="100" step="any" inputmode="decimal"></label>
+<label>Years to project<input id="years" type="number" min="1" max="100" step="any" inputmode="decimal"></label>
+<label>Compounded<select id="perYear"><option value="1">Annually</option><option value="2">Semiannually</option><option value="4">Quarterly</option><option value="12">Monthly</option><option value="365">Daily</option></select></label>
+<label style="grid-column:1/-1">Deposits are made<select id="timing"><option value="end">At the end of each month</option><option value="start">At the start of each month</option></select></label>
+</div>
+<h2>Monthly deposits</h2>
+<div class="step head" aria-hidden="true"><span>$ per month</span><span>For</span></div>
+<div id="steps"></div>
+<div class="actions"><button id="add" type="button">Add a step</button><button id="reset" type="button">Reset to example</button></div>
+<p class="note" id="stepNote"></p>
+</section>
+<section id="results">
+<div id="after"></div>
+<div id="total"></div>
+<div class="split">
+<div><i style="background:var(--paid)"></i>You put in <b id="paid"></b></div>
+<div><i style="background:var(--gain)"></i>Interest earned <b id="gain"></b></div>
+</div>
+<div id="plot"><svg id="chart" role="img" aria-label="Balance over time, split into money put in and interest. The table below has the figures."></svg><div id="tip" hidden></div></div>
+<h2>Year by year</h2>
+<div class="scroll"><table><thead><tr><th>Year</th><th>Deposited</th><th>Interest</th><th>Balance</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">Assumes the same rate every year, before taxes, fees and inflation. Deposits made between compounding dates earn a proportional share of interest.</p>
+</section>
+</main>
+<script src="calc.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'investment-plan', FIELDS = ['initial', 'rate', 'years', 'perYear', 'timing'];
+const example = () => ({ initial: '10000', rate: '7', years: '20', perYear: '4', timing: 'end',
+  steps: [{ amount: '4000', length: '1', unit: '12' }, { amount: '400', length: '1', unit: '12' }, { amount: '0', length: '1', unit: '12' }] });
+const usd = n => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const short = n => '$' + n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 2 });
+const num = (v, lo, hi) => Math.min(hi, Math.max(lo, parseFloat(v) || 0));
+const span = m => [[Math.floor(m / 12), 'year'], [m % 12, 'month']].filter(p => p[0]).map(([n, w]) => `${n} ${w}${n > 1 ? 's' : ''}`).join(' ') || 'the start';
+let state = example(), points = [];
+
+function drawInputs() {
+  FIELDS.forEach(f => $(f).value = state[f]);
+  $('steps').innerHTML = state.steps.map((s, i) => `<div class="step" data-i="${i}">
+    <input id="amount${i}" data-k="amount" type="number" min="0" step="any" inputmode="decimal" aria-label="Step ${i + 1}, dollars per month">
+    <input id="length${i}" data-k="length" type="number" min="0" step="any" inputmode="decimal" aria-label="Step ${i + 1}, how long">
+    <select id="unit${i}" data-k="unit" aria-label="Step ${i + 1}, years or months"><option value="12">years</option><option value="1">months</option></select>
+    <button type="button" aria-label="Remove step ${i + 1}">×</button></div>`).join('');
+  $('steps').querySelectorAll('[data-k]').forEach(e => e.value = state.steps[e.parentNode.dataset.i][e.dataset.k]);
+}
+
+function update() {
+  const months = Math.max(1, Math.round(num(state.years, 0, 100) * 12));
+  const steps = state.steps.map(s => ({ amount: num(s.amount, 0, 1e9), months: Math.round(num(s.length, 0, 1200) * s.unit) }));
+  points = Calc.project({ initial: num(state.initial, 0, 1e12), rate: num(state.rate, 0, 100), perYear: +state.perYear, months, timing: state.timing, steps });
+  const last = points.at(-1), planned = steps.reduce((t, s) => t + s.months, 0);
+  $('after').textContent = `After ${span(months)} you would have`;
+  $('total').textContent = usd(last.balance);
+  $('paid').textContent = usd(last.paidIn);
+  $('gain').textContent = usd(last.interest);
+  $('stepNote').textContent = planned > months
+    ? `These steps cover ${span(planned)}, longer than the projection. Only the first ${span(months)} count.`
+    : planned < months ? `These steps cover ${span(planned)}. After that nothing more goes in, and the balance keeps growing until the end.` : 'These steps cover the whole projection.';
+  let rows = '';
+  for (let m = 12, from = 0; from < months; from = m, m += 12) {
+    m = Math.min(m, months);
+    const a = points[from], b = points[m];
+    rows += `<tr><td>${m % 12 ? span(m) : m / 12}</td><td>${usd(b.paidIn - a.paidIn)}</td><td>${usd(b.interest - a.interest)}</td><td>${usd(b.balance)}</td></tr>`;
+  }
+  $('rows').innerHTML = rows;
+  draw();
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+}
+
+let scale;
+function draw() {
+  const W = $('chart').clientWidth, H = $('chart').clientHeight, L = 62, R = 12, T = 12, B = 30;
+  if (!W || !points.length) return;
+  const n = points.length - 1, max = points.at(-1).balance || 1;
+  const raw = max / 4, mag = 10 ** Math.floor(Math.log10(raw)), unit = [1, 2, 2.5, 5, 10].find(u => u * mag >= raw) * mag;
+  const top = Math.ceil(max / unit - 1e-9) * unit;
+  const x = m => L + m / n * (W - L - R), y = v => H - B - v / top * (H - T - B);
+  scale = { x, y, L, R, W, n, T, B, H };
+  const line = k => points.map(p => `${x(p.month).toFixed(1)},${y(p[k]).toFixed(1)}`);
+  const paid = line('paidIn'), bal = line('balance');
+  let s = '';
+  for (let v = 0; v <= top * 1.001; v += unit) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${short(v)}</text>`;
+  s += `<polygon points="${L},${y(0)} ${paid.join(' ')} ${x(n)},${y(0)}" fill="var(--paid)"/>
+    <polygon points="${bal.join(' ')} ${[...paid].reverse().join(' ')}" fill="var(--gain)"/>
+    <polyline points="${paid.join(' ')}" fill="none" stroke="var(--bg)" stroke-width="2"/>`;
+  const byMonth = n < 24, all = byMonth ? n : n / 12, room = Math.max(2, (W - L - R) / 70);
+  const gap = [1, 2, 3, 5, 10, 20, 25, 50].find(g => all / g <= room) || 50;
+  for (let t = 0; t <= all; t += gap) {
+    const px = x(byMonth ? t : t * 12);
+    s += `<text x="${px}" y="${H - 8}" text-anchor="${t && px > W - 40 ? 'end' : t ? 'middle' : 'start'}">${t ? (byMonth ? 'Mo ' : 'Yr ') + t : 'Now'}</text>`;
+  }
+  $('chart').innerHTML = s + `<line id="cross" y1="${T}" y2="${H - B}" stroke="var(--ink)" stroke-width="1.5" visibility="hidden"/>`;
+  $('tip').hidden = true;
+}
+
+function hover(e) {
+  const { x, L, R, W, n } = scale;
+  const px = e.clientX - $('chart').getBoundingClientRect().left;
+  const m = Math.round(Math.min(1, Math.max(0, (px - L) / (W - L - R))) * n), p = points[m], tip = $('tip');
+  $('cross').setAttribute('x1', x(m)); $('cross').setAttribute('x2', x(m)); $('cross').setAttribute('visibility', 'visible');
+  tip.innerHTML = `<b>${m ? 'After ' + span(m) : 'Start'}</b><br>Balance ${usd(p.balance)}<br>Interest ${usd(p.interest)}<br>Put in ${usd(p.paidIn)}`;
+  tip.hidden = false;
+  const left = x(m) + 12 + tip.offsetWidth > W ? x(m) - 12 - tip.offsetWidth : x(m) + 12;
+  tip.style.left = Math.max(0, left) + 'px';
+}
+$('chart').addEventListener('pointermove', hover);
+$('chart').addEventListener('pointerdown', hover);
+$('chart').addEventListener('pointerleave', () => { $('tip').hidden = true; $('cross')?.setAttribute('visibility', 'hidden'); });
+
+$('inputs').addEventListener('input', e => {
+  const k = e.target.dataset.k;
+  if (k) state.steps[e.target.parentNode.dataset.i][k] = e.target.value; else state[e.target.id] = e.target.value;
+  update();
+});
+$('steps').addEventListener('click', e => {
+  if (e.target.tagName !== 'BUTTON') return;
+  state.steps.splice(e.target.parentNode.dataset.i, 1);
+  drawInputs(); update(); $('add').focus();
+});
+$('add').addEventListener('click', () => {
+  state.steps.push({ amount: '500', length: '1', unit: '12' });
+  drawInputs(); update(); $('amount' + (state.steps.length - 1)).select();
+});
+$('reset').addEventListener('click', () => { state = example(); drawInputs(); update(); });
+
+const ro = new ResizeObserver(draw);
+function start(kept) {
+  let saved = kept?.steps ? kept : null;
+  try { saved ??= JSON.parse(localStorage.getItem(KEY)); } catch {}
+  if (Array.isArray(saved?.steps)) state = { ...state, ...saved };
+  drawInputs(); update(); ro.observe($('chart'));
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => state);
+hot?.ready ? hot.ready(start) : start(hot?.data);
+}
+</script>
+</body>
+</html>
